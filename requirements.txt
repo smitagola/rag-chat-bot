@@ -1,0 +1,18 @@
+# Install prebuilt CPU wheel for llama-cpp-python via:
+# pip install --extra-index-url https://abetlen.github.io/llama-cpp-python/whl/cpu -r requirements.txt
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+pydantic>=2.9.0
+pydantic-settings>=2.5.0
+python-dotenv>=1.0.1
+python-multipart>=0.0.12
+httpx>=0.27.2
+groq>=0.11.0
+fastembed>=0.4.2
+llama-cpp-python>=0.3.0
+numpy>=1.26.0
+pymupdf>=1.24.0
+python-docx>=1.1.2
+beautifulsoup4>=4.12.3
+trafilatura>=1.12.0
+pytest>=8.3.0

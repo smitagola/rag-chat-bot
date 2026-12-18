@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>FoodDesk Support AI</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0b1117;
+    --panel: #111822;
+    --panel-2: #17212e;
+    --border: #233042;
+    --text: #e6eef7;
+    --muted: #8aa0b8;
+    --accent: #10b981;
+    --accent-2: #34d399;
+    --blue: #38bdf8;
+    --warn: #f97316;
+    --danger: #ef4444;
+    --radius: 12px;
+    --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+  }
+  html, body { height: 100%; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 14px; }
+  body { display: flex; flex-direction: column; overflow: hidden; }
+
+  .topbar {
+    height: 58px; background: var(--panel); border-bottom: 1px solid var(--border);
+    padding: 0 20px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 17px; }
+  .brand-mark {
+    width: 32px; height: 32px; border-radius: 9px; background: linear-gradient(135deg, #059669, #10b981);
+    display: grid; place-items: center; color: #052e16; font-weight: 900;
+  }
+  .nav-tabs { display: flex; gap: 6px; background: var(--bg); padding: 4px; border-radius: 10px; border: 1px solid var(--border); }
+  .nav-tab {
+    background: transparent; color: var(--muted); border: none; padding: 6px 14px; border-radius: 7px;
+    font-weight: 600; font-size: 13px; cursor: pointer;
+  }
+  .nav-tab.active { background: var(--panel-2); color: var(--text); }
+  .status-pill {
+    display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--muted);
+    background: var(--panel-2); border: 1px solid var(--border); padding: 5px 12px; border-radius: 999px;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+  .dot.warn { background: var(--warn); }
+
+  .workspace { flex: 1; min-height: 0; display: none; }
+  .workspace.active { display: flex; }
+
+  /* ── Chat Workspace ── */
+  .sidebar {
+    width: 280px; background: var(--panel); border-right: 1px solid var(--border);
+    display: flex; flex-direction: column; flex-shrink: 0;
+  }
+  .sidebar-head { padding: 14px; border-bottom: 1px solid var(--border); }
+  .btn {
+    border: none; border-radius: 9px; padding: 9px 14px; font-size: 13px; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn-primary { background: var(--accent); color: #042f1e; width: 100%; }
+  .btn-primary:hover { background: var(--accent-2); }
+  .btn-ghost { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+  .btn-ghost:hover { border-color: var(--accent); }
+  .btn-danger { background: rgba(239, 68, 68, 0.14); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.35); }
+  .btn-sm { padding: 5px 9px; font-size: 12px; }
+
+  .sidebar-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); padding: 12px 14px 6px; }
+  .session-list { flex: 1; overflow-y: auto; padding: 6px 10px; display: flex; flex-direction: column; gap: 4px; }
+  .session-item {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 9px 10px; border-radius: 8px; cursor: pointer; color: var(--muted); border: 1px solid transparent;
+  }
+  .session-item:hover { background: var(--panel-2); color: var(--text); }
+  .session-item.active { background: var(--panel-2); color: var(--text); border-color: var(--border); }
+  .session-title { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+  .session-del {
+    background: transparent; border: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 2px 5px; border-radius: 5px;
+  }
+  .session-del:hover { color: var(--danger); background: rgba(239,68,68,0.12); }
+
+  .chat-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .chat-banner {
+    padding: 10px 20px; border-bottom: 1px solid var(--border); background: rgba(17, 24, 34, 0.7);
+    display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--muted);
+  }
+  .chat-messages { flex: 1; overflow-y: auto; padding: 22px; display: flex; flex-direction: column; gap: 18px; }
+  .empty-box {
+    max-width: 680px; margin: auto; text-align: center; background: var(--panel); border: 1px solid var(--border);
+    border-radius: 16px; padding: 28px;
+  }
+  .empty-box h2 { font-size: 20px; margin-bottom: 8px; }
+  .empty-box p { color: var(--muted); line-height: 1.6; margin-bottom: 18px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+  .chip {
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--text); border-radius: 999px;
+    padding: 7px 13px; font-size: 12px; cursor: pointer;
+  }
+  .chip:hover { border-color: var(--accent); color: var(--accent-2); }
+
+  .msg-row { display: flex; gap: 12px; max-width: 860px; width: 100%; margin: 0 auto; }
+  .msg-row.user { justify-content: flex-end; }
+  .avatar {
+    width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0; display: grid; place-items: center; font-weight: 800; font-size: 13px;
+  }
+  .avatar.bot { background: rgba(16, 185, 129, 0.18); color: var(--accent-2); border: 1px solid rgba(16, 185, 129, 0.35); }
+  .avatar.user { background: rgba(56, 189, 248, 0.18); color: var(--blue); border: 1px solid rgba(56, 189, 248, 0.35); }
+
+  .bubble-wrap { max-width: 740px; min-width: 0; }
+  .bubble {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px;
+    line-height: 1.65; color: var(--text);
+  }
+  .msg-row.user .bubble { background: #0f2922; border-color: #164e3e; }
+  .bubble h3, .bubble h4 { margin: 10px 0 6px; color: var(--accent-2); font-size: 15px; }
+  .bubble p { margin-bottom: 8px; }
+  .bubble p:last-child { margin-bottom: 0; }
+  .bubble ul, .bubble ol { margin: 6px 0 10px 20px; }
+  .bubble li { margin-bottom: 5px; }
+  .bubble strong { color: #a7f3d0; }
+  .bubble code { background: var(--bg); padding: 2px 6px; border-radius: 5px; font-size: 12px; color: var(--blue); }
+
+  .msg-meta {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; font-size: 11px; color: var(--muted);
+  }
+  .badge {
+    padding: 2px 8px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--border); font-size: 11px;
+  }
+  .badge.ok { color: var(--accent-2); border-color: rgba(16, 185, 129, 0.4); }
+  .badge.cache { color: var(--blue); border-color: rgba(56, 189, 248, 0.4); }
+  .fb-btn {
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+    border-radius: 6px; padding: 2px 7px; cursor: pointer; font-size: 12px;
+  }
+  .fb-btn.active { border-color: var(--accent); color: var(--accent-2); }
+  .escalate-card {
+    margin-top: 10px; padding: 10px 12px; border-radius: 10px;
+    background: rgba(249, 115, 22, 0.12); border: 1px solid rgba(249, 115, 22, 0.35);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px;
+  }
+  .escalate-btn {
+    background: var(--warn); color: #fff; text-decoration: none; padding: 6px 12px; border-radius: 8px; font-weight: 700;
+  }
+  .followups { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+
+  .composer {
+    padding: 14px 20px; border-top: 1px solid var(--border); background: var(--panel);
+  }
+  .composer-box {
+    max-width: 860px; margin: 0 auto; display: flex; gap: 10px; align-items: flex-end;
+    background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 8px 12px;
+  }
+  .composer-box:focus-within { border-color: var(--accent); }
+  textarea {
+    flex: 1; background: transparent; border: none; outline: none; color: var(--text);
+    font-family: inherit; font-size: 14px; resize: none; max-height: 130px; line-height: 1.5;
+  }
+
+  /* ── Admin Workspace ── */
+  .admin-wrap {
+    flex: 1; overflow-y: auto; padding: 24px; max-width: 1200px; margin: 0 auto; width: 100%;
+    display: flex; flex-direction: column; gap: 20px;
+  }
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .stat-card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px;
+  }
+  .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; }
+  .stat-val { font-size: 24px; font-weight: 800; margin-top: 6px; color: var(--accent-2); }
+
+  .admin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .card {
+    background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .card h3 { font-size: 15px; }
+  .input, .text-area {
+    width: 100%; background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+    color: var(--text); padding: 9px 12px; font-family: inherit; font-size: 13px; outline: none;
+  }
+  .input:focus, .text-area:focus { border-color: var(--accent); }
+  .text-area { min-height: 110px; resize: vertical; }
+  .subtabs { display: flex; gap: 6px; }
+  .list-col { display: flex; flex-direction: column; gap: 8px; max-height: 330px; overflow-y: auto; }
+  .row-item {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 9px; padding: 10px 12px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .row-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  pre.snippet {
+    background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px;
+    font-size: 12px; overflow-x: auto; color: var(--blue);
+  }
+  .notice { font-size: 12px; padding: 8px 10px; border-radius: 8px; display: none; }
+  .notice.ok { display: block; background: rgba(16,185,129,0.14); color: var(--accent-2); }
+  .notice.err { display: block; background: rgba(239,68,68,0.14); color: #fca5a5; }
+
+  @media (max-width: 900px) {
+    .sidebar { display: none; }
+    .admin-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">FD</div>
+    <span id="brandTitle">FoodDesk Support AI</span>
+  </div>
+  <div class="nav-tabs">
+    <button class="nav-tab active" id="tabChatBtn" onclick="switchView('chat')">Support Chat</button>
+    <button class="nav-tab" id="tabAdminBtn" onclick="switchView('admin')">Knowledge & Analytics</button>
+    <a class="nav-tab" href="/docs" target="_blank" style="text-decoration:none;">API Docs</a>
+  </div>
+  <div class="status-pill">
+    <span class="dot" id="healthDot"></span>
+    <span id="healthText">Checking...</span>
+  </div>
+</header>
+
+<!-- ── Chat View ── -->
+<section class="workspace active" id="view-chat">
+  <aside class="sidebar">
+    <div class="sidebar-head">
+      <button class="btn btn-primary" onclick="newSession()">+ New Support Chat</button>
+    </div>
+    <div class="sidebar-label">Recent Conversations</div>
+    <div class="session-list" id="sessionList"></div>
+  </aside>
+
+  <main class="chat-main">
+    <div class="chat-banner">
+      <span id="llmBanner">Hybrid Vector + BM25 + Cross-Encoder Rerank</span>
+      <span id="kbCountBanner">Loading knowledge base...</span>
+    </div>
+
+    <div class="chat-messages" id="chatMessages"></div>
+
+    <div class="composer">
+      <div class="composer-box">
+        <textarea id="chatInput" rows="1" placeholder="Describe any FoodDesk problem or question (e.g., can't print bill, QR code error, add menu item)..."></textarea>
+        <button class="btn btn-primary" style="width:auto;" id="sendBtn" onclick="sendMessage()">Send</button>
+      </div>
+    </div>
+  </main>
+</section>
+
+<!-- ── Admin View ── -->
+<section class="workspace" id="view-admin">
+  <div class="admin-wrap">
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-label">Total Answers</div><div class="stat-val" id="stAnswers">0</div></div>
+      <div class="stat-card"><div class="stat-label">Avg Latency</div><div class="stat-val" id="stLatency">0 ms</div></div>
+      <div class="stat-card"><div class="stat-label">Cache Hits</div><div class="stat-val" id="stCache">0</div></div>
+      <div class="stat-card"><div class="stat-label">Helpful / Unhelpful</div><div class="stat-val" id="stFeedback">0 / 0</div></div>
+      <div class="stat-card"><div class="stat-label">Escalations</div><div class="stat-val" id="stEscalations">0</div></div>
+    </div>
+
+    <div class="admin-grid">
+      <!-- Ingest Panel -->
+      <div class="card">
+        <h3>Add Support Knowledge</h3>
+        <div class="subtabs">
+          <button class="btn btn-ghost btn-sm" onclick="setIngestMode('text')">Paste FAQ / Steps</button>
+          <button class="btn btn-ghost btn-sm" onclick="setIngestMode('file')">Upload File (.md/.pdf/.docx/.txt)</button>
+          <button class="btn btn-ghost btn-sm" onclick="setIngestMode('url')">Import Help URL</button>
+        </div>
+
+        <div id="ingest-text">
+          <input class="input" id="faqTitle" placeholder="Article Title (e.g., Refund & Void Order Policy)" style="margin-bottom:8px;" />
+          <textarea class="text-area" id="faqContent" placeholder="Write clear step-by-step instructions or troubleshooting steps..."></textarea>
+          <button class="btn btn-primary" style="margin-top:8px;" onclick="submitTextIngest()">Save to Knowledge Base</button>
+        </div>
+
+        <div id="ingest-file" style="display:none;">
+          <input class="input" type="file" id="fileInput" accept=".txt,.md,.pdf,.docx" style="margin-bottom:8px;" />
+          <button class="btn btn-primary" onclick="submitFileIngest()">Upload & Index File</button>
+        </div>
+
+        <div id="ingest-url" style="display:none;">
+          <input class="input" type="url" id="urlInput" placeholder="https://help.yourdomain.com/guide" style="margin-bottom:8px;" />
+          <button class="btn btn-primary" onclick="submitUrlIngest()">Fetch & Index Page</button>
+        </div>
+
+        <div class="notice" id="ingestNotice"></div>
+      </div>
+
+      <!-- Sources Panel -->
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <h3>Indexed Knowledge Sources</h3>
+          <button class="btn btn-danger btn-sm" onclick="resetKnowledge()">Reset to Default Guide</button>
+        </div>
+        <div class="list-col" id="sourcesList"></div>
+      </div>
+    </div>
+
+    <div class="admin-grid">
+      <!-- Knowledge Gaps -->
+      <div class="card">
+        <h3>Unanswered & Negative-Feedback Questions</h3>
+        <div class="list-col" id="gapsList"></div>
+      </div>
+
+      <!-- Widget Embed -->
+      <div class="card">
+        <h3>Embed Support Widget in FoodDesk Software</h3>
+        <p style="color:var(--muted);font-size:13px;line-height:1.5;">
+          Paste this single tag into your FoodDesk / Qserves frontend HTML to give restaurant owners an instant floating help chat inside your app:
+        </p>
+        <pre class="snippet" id="widgetSnippet"></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+const API = `${window.location.origin}/api/v1`;
+let currentSessionId = localStorage.getItem("fd_session_id") || createSessionId();
+localStorage.setItem("fd_session_id", currentSessionId);
+let isSending = false;
+let supportContactUrl = "";
+let supportLabel = "Human Support";
+
+function createSessionId() {
+  return "s_" + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+}
+
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+function renderMarkdown(text) {
+  const lines = esc(text).split(/\r?\n/);
+  let html = "";
+  let inUl = false;
+  let inOl = false;
+  const closeLists = () => {
+    if (inUl) { html += "</ul>"; inUl = false; }
+    if (inOl) { html += "</ol>"; inOl = false; }
+  };
+  const inline = (t) =>
+    t
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/`([^`]+)`/g, "<code>$1</code>");
+
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) { closeLists(); continue; }
+    if (/^#{1,4}\s+/.test(line)) {
+      closeLists();
+      html += `<h3>${inline(line.replace(/^#{1,4}\s+/, ""))}</h3>`;
+    } else if (/^[-*]\s+/.test(line)) {
+      if (inOl) { html += "</ol>"; inOl = false; }
+      if (!inUl) { html += "<ul>"; inUl = true; }
+      html += `<li>${inline(line.replace(/^[-*]\s+/, ""))}</li>`;
+    } else if (/^\d+\.\s+/.test(line)) {
+      if (inUl) { html += "</ul>"; inUl = false; }
+      if (!inOl) { html += "<ol>"; inOl = true; }
+      html += `<li>${inline(line.replace(/^\d+\.\s+/, ""))}</li>`;
+    } else {
+      closeLists();
+      html += `<p>${inline(line)}</p>`;
+    }
+  }
+  closeLists();
+  return html || "<p></p>";
+}
+
+function switchView(view) {
+  document.getElementById("view-chat").classList.toggle("active", view === "chat");
+  document.getElementById("view-admin").classList.toggle("active", view === "admin");
+  document.getElementById("tabChatBtn").classList.toggle("active", view === "chat");
+  document.getElementById("tabAdminBtn").classList.toggle("active", view === "admin");
+  if (view === "admin") loadAdminData();
+}
+
+async function init() {
+  document.getElementById("widgetSnippet").textContent =
+    `<script src="${window.location.origin}/static/widget.js" data-api="${API}" data-brand="FoodDesk"><\/script>`;
+  await checkHealth();
+  await loadSessions();
+  await loadSessionMessages(currentSessionId);
+}
+
+async function checkHealth() {
+  try {
+    const r = await fetch(`${API}/health`);
+    const d = await r.json();
+    const dot = document.getElementById("healthDot");
+    const txt = document.getElementById("healthText");
+    supportContactUrl = d.support_contact_url || "";
+    supportLabel = d.support_contact_label || "Human Support";
+    document.getElementById("kbCountBanner").textContent = `${d.stats.sources} sources · ${d.stats.chunks} sections indexed`;
+    if (d.llm.configured) {
+      dot.className = "dot ok";
+      txt.textContent = d.llm.provider === "local"
+        ? `local · ${d.llm.model}`
+        : `${d.llm.provider} · ${d.llm.model}${d.llm.local_fallback_ready ? " (+ local fallback)" : ""}`;
+    } else {
+      dot.className = "dot warn";
+      txt.textContent = "Extractive fallback (no model configured)";
+    }
+  } catch {
+    document.getElementById("healthDot").className = "dot";
+    document.getElementById("healthText").textContent = "Offline";
+  }
+}
+
+async function loadSessions() {
+  const r = await fetch(`${API}/sessions`);
+  const d = await r.json();
+  const list = document.getElementById("sessionList");
+  if (!d.sessions.length) {
+    list.innerHTML = `<div style="padding:12px;color:var(--muted);font-size:12px;">No conversations yet</div>`;
+    return;
+  }
+  list.innerHTML = d.sessions.map((s) => `
+    <div class="session-item ${s.session_id === currentSessionId ? "active" : ""}" onclick="selectSession('${esc(s.session_id)}')">
+      <span class="session-title" title="${esc(s.title)}">${esc(s.title)}</span>
+      <button class="session-del" onclick="event.stopPropagation();deleteSession('${esc(s.session_id)}')" title="Delete">✕</button>
+    </div>
+  `).join("");
+}
+
+function newSession() {
+  currentSessionId = createSessionId();
+  localStorage.setItem("fd_session_id", currentSessionId);
+  renderEmptyChat();
+  loadSessions();
+}
+
+async function selectSession(sid) {
+  currentSessionId = sid;
+  localStorage.setItem("fd_session_id", sid);
+  await loadSessionMessages(sid);
+  await loadSessions();
+}
+
+async function deleteSession(sid) {
+  await fetch(`${API}/sessions/${encodeURIComponent(sid)}`, { method: "DELETE" });
+  if (sid === currentSessionId) {
+    newSession();
+  } else {
+    loadSessions();
+  }
+}
+
+function renderEmptyChat() {
+  const wrap = document.getElementById("chatMessages");
+  wrap.innerHTML = `
+    <div class="empty-box" id="emptyState">
+      <h2>FoodDesk Support Assistant</h2>
+      <p>Ask any question or describe any issue you're facing in FoodDesk — orders, billing, PDF invoices, table QR codes, menu items, or subscriptions.</p>
+      <div class="chips">
+        <button class="chip" onclick="sendQuick(this.textContent)">How do I generate a bill and download PDF?</button>
+        <button class="chip" onclick="sendQuick(this.textContent)">Customer QR code says Table Not Found</button>
+        <button class="chip" onclick="sendQuick(this.textContent)">How do staff and customers place orders?</button>
+        <button class="chip" onclick="sendQuick(this.textContent)">I see Subscription Expired message</button>
+        <button class="chip" onclick="sendQuick(this.textContent)">How does AI Menu Scanner work?</button>
+      </div>
+    </div>`;
+}
+
+async function loadSessionMessages(sid) {
+  const r = await fetch(`${API}/sessions/${encodeURIComponent(sid)}`);
+  const d = await r.json();
+  const wrap = document.getElementById("chatMessages");
+  if (!d.messages.length) {
+    renderEmptyChat();
+    return;
+  }
+  wrap.innerHTML = "";
+  for (const m of d.messages) {
+    appendMessageRow(m.role === "user" ? "user" : "bot", m.content, m);
+  }
+}
+
+function sendQuick(text) {
+  document.getElementById("chatInput").value = text;
+  sendMessage();
+}
+
+function appendMessageRow(role, text, meta = {}) {
+  const empty = document.getElementById("emptyState");
+  if (empty) empty.remove();
+
+  const wrap = document.getElementById("chatMessages");
+  const row = document.createElement("div");
+  row.className = `msg-row ${role}`;
+
+  const avatar = `<div class="avatar ${role}">${role === "bot" ? "FD" : "U"}</div>`;
+  const contentHtml = role === "user" ? `<p>${esc(text).replace(/\n/g, "<br/>")}</p>` : renderMarkdown(text);
+
+  row.innerHTML = role === "user"
+    ? `<div class="bubble-wrap"><div class="bubble">${contentHtml}</div></div>${avatar}`
+    : `${avatar}<div class="bubble-wrap"><div class="bubble">${contentHtml}</div><div class="meta-slot"></div></div>`;
+
+  wrap.appendChild(row);
+  if (role === "bot" && (meta.id || meta.sources || meta.escalated || meta.suggestions)) {
+    renderBotMeta(row.querySelector(".meta-slot"), meta);
+  }
+  wrap.scrollTop = wrap.scrollHeight;
+  return row;
+}
+
+function renderBotMeta(slot, meta) {
+  if (!slot) return;
+  let html = `<div class="msg-meta">`;
+  if (typeof meta.confidence === "number" && meta.confidence > 0) {
+    html += `<span class="badge ok">${Math.round(meta.confidence * 100)}% match</span>`;
+  }
+  if (meta.cached) html += `<span class="badge cache">Instant Cache</span>`;
+  if (meta.provider_used) {
+    const label = meta.fallback_used ? `Local Fallback (${meta.provider_used.replace("local:", "")})` : meta.provider_used;
+    html += `<span class="badge">${esc(label)}</span>`;
+  }
+  if (meta.latency_ms) html += `<span class="badge">${meta.latency_ms} ms</span>`;
+  if (Array.isArray(meta.sources)) {
+    for (const s of meta.sources) {
+      const label = s.section_path || s.source_name;
+      html += `<span class="badge" title="${esc(label)}">📄 ${esc(label.length > 42 ? "…" + label.slice(-40) : label)}</span>`;
+    }
+  }
+  const msgId = meta.message_id || meta.id;
+  if (msgId) {
+    html += `
+      <button class="fb-btn ${meta.feedback === 1 ? "active" : ""}" onclick="rateMsg(${msgId}, 1, this)">👍</button>
+      <button class="fb-btn ${meta.feedback === -1 ? "active" : ""}" onclick="rateMsg(${msgId}, -1, this)">👎</button>`;
+  }
+  html += `</div>`;
+
+  if (meta.escalated) {
+    const link = supportContactUrl
+      ? `<a class="escalate-btn" href="${esc(supportContactUrl)}" target="_blank" rel="noopener">${esc(supportLabel)}</a>`
+      : `<span class="badge" style="color:var(--warn);">Click "${esc(supportLabel)}" in your FoodDesk dashboard</span>`;
+    html += `<div class="escalate-card"><span>Still need help? Connect directly with our team.</span>${link}</div>`;
+  }
+
+  if (Array.isArray(meta.suggestions) && meta.suggestions.length) {
+    html += `<div class="followups">` +
+      meta.suggestions.map((s) => `<button class="chip" onclick="sendQuick('${esc(s)}')">${esc(s)}</button>`).join("") +
+      `</div>`;
+  }
+  slot.innerHTML = html;
+}
+
+async function rateMsg(msgId, val, btn) {
+  await fetch(`${API}/chat/feedback`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message_id: msgId, feedback: val }),
+  });
+  const parent = btn.parentElement;
+  parent.querySelectorAll(".fb-btn").forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+}
+
+async function sendMessage() {
+  const input = document.getElementById("chatInput");
+  const query = input.value.trim();
+  if (!query || isSending) return;
+
+  isSending = true;
+  document.getElementById("sendBtn").disabled = true;
+  input.value = "";
+  input.style.height = "auto";
+
+  appendMessageRow("user", query);
+  const botRow = appendMessageRow("bot", "Searching FoodDesk knowledge...");
+  const bubble = botRow.querySelector(".bubble");
+  const metaSlot = botRow.querySelector(".meta-slot");
+
+  let acc = "";
+  try {
+    const resp = await fetch(`${API}/chat/stream`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query, session_id: currentSessionId, top_k: 5 }),
+    });
+    if (!resp.ok || !resp.body) throw new Error(`HTTP ${resp.status}`);
+
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const parts = buffer.split("\n\n");
+      buffer = parts.pop() || "";
+
+      for (const part of parts) {
+        let eventName = "message";
+        let dataStr = "";
+        for (const line of part.split("\n")) {
+          if (line.startsWith("event:")) eventName = line.slice(6).trim();
+          else if (line.startsWith("data:")) dataStr += line.slice(5).trim();
+        }
+        if (!dataStr) continue;
+        const payload = JSON.parse(dataStr);
+        if (eventName === "token") {
+          acc += payload.token || "";
+          bubble.innerHTML = renderMarkdown(acc);
+          document.getElementById("chatMessages").scrollTop = document.getElementById("chatMessages").scrollHeight;
+        } else if (eventName === "done") {
+          bubble.innerHTML = renderMarkdown(payload.answer || acc);
+          renderBotMeta(metaSlot, payload);
+        } else if (eventName === "error") {
+          bubble.innerHTML = `<p style="color:var(--danger)">Error: ${esc(payload.detail || "Unknown error")}</p>`;
+        }
+      }
+    }
+    await loadSessions();
+  } catch (err) {
+    bubble.innerHTML = `<p style="color:var(--danger)">Failed to reach server: ${esc(err.message)}</p>`;
+  } finally {
+    isSending = false;
+    document.getElementById("sendBtn").disabled = false;
+    input.focus();
+  }
+}
+
+/* ── Admin Panel ── */
+function setIngestMode(mode) {
+  ["text", "file", "url"].forEach((m) => {
+    document.getElementById(`ingest-${m}`).style.display = m === mode ? "block" : "none";
+  });
+}
+
+function showNotice(ok, msg) {
+  const el = document.getElementById("ingestNotice");
+  el.className = `notice ${ok ? "ok" : "err"}`;
+  el.textContent = msg;
+}
+
+async function submitTextIngest() {
+  const title = document.getElementById("faqTitle").value.trim();
+  const content = document.getElementById("faqContent").value.trim();
+  if (!title || content.length < 20) {
+    showNotice(false, "Please provide a title and at least 20 characters of help content.");
+    return;
+  }
+  const r = await fetch(`${API}/ingest/text`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ title, content, category: "support" }),
+  });
+  const d = await r.json();
+  if (!r.ok) { showNotice(false, d.detail || "Failed to save."); return; }
+  showNotice(true, `Indexed "${d.source_name}" (${d.chunks} chunks).`);
+  document.getElementById("faqTitle").value = "";
+  document.getElementById("faqContent").value = "";
+  loadAdminData();
+  checkHealth();
+}
+
+async function submitFileIngest() {
+  const fi = document.getElementById("fileInput");
+  if (!fi.files[0]) { showNotice(false, "Choose a file first."); return; }
+  const form = new FormData();
+  form.append("file", fi.files[0]);
+  form.append("category", "support");
+  const r = await fetch(`${API}/ingest/file`, { method: "POST", body: form });
+  const d = await r.json();
+  if (!r.ok) { showNotice(false, d.detail || "Upload failed."); return; }
+  showNotice(true, `Indexed "${d.source_name}" (${d.chunks} chunks).`);
+  fi.value = "";
+  loadAdminData();
+  checkHealth();
+}
+
+async function submitUrlIngest() {
+  const url = document.getElementById("urlInput").value.trim();
+  if (!url) { showNotice(false, "Enter an http(s) URL."); return; }
+  const r = await fetch(`${API}/ingest/url`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ url, category: "support" }),
+  });
+  const d = await r.json();
+  if (!r.ok) { showNotice(false, d.detail || "URL import failed."); return; }
+  showNotice(true, `Indexed URL (${d.chunks} chunks).`);
+  document.getElementById("urlInput").value = "";
+  loadAdminData();
+  checkHealth();
+}
+
+async function loadAdminData() {
+  const [srcR, anaR] = await Promise.all([
+    fetch(`${API}/sources`),
+    fetch(`${API}/analytics`),
+  ]);
+  const srcD = await srcR.json();
+  const anaD = await anaR.json();
+
+  const s = anaD.summary;
+  document.getElementById("stAnswers").textContent = s.total_answers;
+  document.getElementById("stLatency").textContent = `${Math.round(s.avg_latency_ms || 0)} ms`;
+  document.getElementById("stCache").textContent = s.cache_hits;
+  document.getElementById("stFeedback").textContent = `${s.positive_feedback} / ${s.negative_feedback}`;
+  document.getElementById("stEscalations").textContent = s.total_escalations;
+
+  const sList = document.getElementById("sourcesList");
+  sList.innerHTML = srcD.sources.length
+    ? srcD.sources.map((src) => `
+      <div class="row-item">
+        <div style="min-width:0;flex:1;">
+          <div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;">${esc(src.name)}</div>
+          <div class="row-meta">${esc(src.source_type)} · ${src.chunk_count} chunks · ${src.char_count} chars</div>
+        </div>
+        <button class="btn btn-danger btn-sm" onclick="deleteSource(${src.id})">Delete</button>
+      </div>`).join("")
+    : `<div style="color:var(--muted);">No sources indexed yet.</div>`;
+
+  const gList = document.getElementById("gapsList");
+  gList.innerHTML = anaD.knowledge_gaps.length
+    ? anaD.knowledge_gaps.map((g) => `
+      <div class="row-item">
+        <div style="min-width:0;flex:1;">
+          <div style="font-weight:600;">${esc(g.query)}</div>
+          <div class="row-meta">${esc(g.reason)} · ${g.resolved ? "Resolved" : "Open"}</div>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-ghost btn-sm" onclick="prefillGap('${esc(g.query)}')">Add Answer</button>
+          ${!g.resolved ? `<button class="btn btn-ghost btn-sm" onclick="resolveGap(${g.id})">Done</button>` : ""}
+        </div>
+      </div>`).join("")
+    : `<div style="color:var(--muted);">No unanswered or flagged questions yet.</div>`;
+}
+
+function prefillGap(q) {
+  setIngestMode("text");
+  document.getElementById("faqTitle").value = q.slice(0, 80);
+  document.getElementById("faqContent").focus();
+}
+
+async function resolveGap(id) {
+  await fetch(`${API}/analytics/gaps/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ resolved: true }),
+  });
+  loadAdminData();
+}
+
+async function deleteSource(id) {
+  await fetch(`${API}/sources/${id}`, { method: "DELETE" });
+  loadAdminData();
+  checkHealth();
+}
+
+async function resetKnowledge() {
+  await fetch(`${API}/clear?reseed=true`, { method: "DELETE" });
+  loadAdminData();
+  checkHealth();
+}
+
+document.getElementById("chatInput").addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    sendMessage();
+  }
+});
+
+init();
+</script>
+</body>
+</html>

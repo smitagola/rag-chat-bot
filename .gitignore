@@ -1,0 +1,12 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Environment & Local Data
+.env
+data/*.db*
+uploads/*
+logs/*
+models/*
