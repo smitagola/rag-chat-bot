@@ -1,5 +1,6 @@
 import logging
 import threading
+from pathlib import Path
 from typing import Optional
 
 import numpy as np
@@ -19,16 +20,24 @@ class EmbeddingService:
         self._embedder: Optional[TextEmbedding] = None
         self._reranker: Optional[TextCrossEncoder] = None
 
+    def _cache_dir(self) -> str:
+        cache_path = Path(get_settings().onnx_cache_dir)
+        cache_path.mkdir(parents=True, exist_ok=True)
+        return str(cache_path)
+
     def _get_embedder(self) -> TextEmbedding:
         if self._embedder is None:
             with self._lock:
                 if self._embedder is None:
                     model_name = get_settings().embed_model
+                    cache_dir = self._cache_dir()
                     logger.info("Loading embedding model: %s", model_name)
                     try:
-                        self._embedder = TextEmbedding(model_name, local_files_only=True)
+                        self._embedder = TextEmbedding(
+                            model_name, cache_dir=cache_dir, local_files_only=True
+                        )
                     except Exception:
-                        self._embedder = TextEmbedding(model_name)
+                        self._embedder = TextEmbedding(model_name, cache_dir=cache_dir)
         return self._embedder
 
     def _get_reranker(self) -> TextCrossEncoder:
@@ -36,11 +45,16 @@ class EmbeddingService:
             with self._lock:
                 if self._reranker is None:
                     model_name = get_settings().rerank_model
+                    cache_dir = self._cache_dir()
                     logger.info("Loading reranker model: %s", model_name)
                     try:
-                        self._reranker = TextCrossEncoder(model_name, local_files_only=True)
+                        self._reranker = TextCrossEncoder(
+                            model_name, cache_dir=cache_dir, local_files_only=True
+                        )
                     except Exception:
-                        self._reranker = TextCrossEncoder(model_name)
+                        self._reranker = TextCrossEncoder(
+                            model_name, cache_dir=cache_dir
+                        )
         return self._reranker
 
     def warmup(self) -> None:

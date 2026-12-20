@@ -61,6 +61,7 @@ class Settings(BaseSettings):
     rerank_model: str = Field(
         default="Xenova/ms-marco-MiniLM-L-6-v2", alias="RERANK_MODEL"
     )
+    onnx_cache_dir: str = Field(default="models/onnx_cache", alias="ONNX_CACHE_DIR")
 
     # Storage & Retrieval
     db_path: str = Field(default="data/support_bot.db", alias="DB_PATH")
